@@ -7,23 +7,34 @@ Backend do MVP de Teleprompter com API REST em Node.js, Express e Mongoose, alé
 - Node.js 20 ou superior
 - Uma URI do MongoDB Atlas para persistir roteiros
 
-## Configuração
+## Rodar localmente
+
+1. Instale o Node.js 20 ou superior.
+2. Na raiz do projeto, instale as dependências:
 
 ```bash
 npm install
 ```
 
-Copie `.env.example` para `.env` e configure `MONGODB_URI` com a URI `mongodb+srv://` fornecida pelo Atlas. Defina também `MONGODB_DB` (o padrão é `teleprompter`). O nome do banco é passado explicitamente ao Mongoose, mesmo que a URI do Atlas não tenha um banco no caminho.
+3. Crie o arquivo `.env` a partir do exemplo. No PowerShell:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+4. Edite `.env` e substitua os valores de exemplo. Configure `MONGODB_URI` com a URI `mongodb+srv://` fornecida pelo Atlas e mantenha `MONGODB_DB=teleprompter` (ou escolha outro nome). O nome do banco é passado explicitamente ao Mongoose, mesmo que a URI não tenha um banco no caminho.
 
 No Atlas, crie um Database User e adicione o IP da máquina em **Network Access**. Se a senha tiver caracteres especiais, faça percent-encoding antes de incluí-la na URI. Não compartilhe nem versione o arquivo `.env`.
 
-Sem `MONGODB_URI`, o servidor inicia normalmente, mas as rotas de roteiros respondem `503` até uma conexão com o banco ser estabelecida.
+5. Inicie o servidor em modo de desenvolvimento, com reinicialização automática ao alterar arquivos:
 
 ```bash
 npm run dev
 ```
 
-O servidor usa `http://localhost:3000` por padrão. Para iniciar em modo de produção, execute `npm start`.
+O servidor usa `http://localhost:3000` por padrão (ou a porta definida em `PORT`). Para confirmar que iniciou e que o Atlas conectou, acesse `http://localhost:3000/api/health`; a resposta deve indicar `"status":"ok"` e `"database":"connected"`.
+
+Para iniciar sem o modo de desenvolvimento, execute `npm start`. Sem `MONGODB_URI` ou sem conexão ao Atlas, o servidor ainda inicia, mas as rotas de roteiros respondem `503`.
 
 ## Endpoints
 
