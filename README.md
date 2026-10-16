@@ -36,6 +36,10 @@ O servidor usa `http://localhost:3000` por padrão (ou a porta definida em `PORT
 
 Para iniciar sem o modo de desenvolvimento, execute `npm start`. Sem `MONGODB_URI` ou sem conexão ao Atlas, o servidor ainda inicia, mas as rotas de roteiros respondem `503`.
 
+## Documentação da API
+
+Com o servidor rodando, abra `http://localhost:3000/api-docs` para explorar e testar as rotas pelo Swagger UI. Cada operação inclui exemplos de request e response. A especificação OpenAPI em JSON está disponível em `http://localhost:3000/api-docs.json`.
+
 ## Endpoints
 
 - `GET /api/health` - estado do servidor e da conexão com o MongoDB
