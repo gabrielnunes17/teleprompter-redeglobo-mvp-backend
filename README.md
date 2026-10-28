@@ -34,26 +34,49 @@ npm run dev
 
 O servidor usa `http://localhost:3000` por padrão (ou a porta definida em `PORT`). Para confirmar que iniciou e que o Atlas conectou, acesse `http://localhost:3000/api/health`; a resposta deve indicar `"status":"ok"` e `"database":"connected"`.
 
-Para iniciar sem o modo de desenvolvimento, execute `npm start`. Sem `MONGODB_URI` ou sem conexão ao Atlas, o servidor ainda inicia, mas as rotas de roteiros respondem `503`.
+Para iniciar sem o modo de desenvolvimento, execute `npm start`. Sem `MONGODB_URI` ou sem conexão ao Atlas, o servidor ainda inicia, mas as rotas de dados respondem `503`.
 
 ## Documentação da API
 
 Com o servidor rodando, abra `http://localhost:3000/api-docs` para explorar e testar as rotas pelo Swagger UI. Cada operação inclui exemplos de request e response. A especificação OpenAPI em JSON está disponível em `http://localhost:3000/api-docs.json`.
 
+## Modelo de dados e migração
+
+O catálogo de produtos tem código único e nome. O seed inicial inclui `NE1` e `GE`, com o código também usado como nome provisório. Para cadastrar esses produtos:
+
+```bash
+npm run seed:products
+```
+
+Antes de publicar a nova versão da API, migre os documentos existentes na collection `scripts`:
+
+```bash
+npm run migrate:roteiros
+```
+
+A migração preserva os IDs, move `title` para `retranca` e `content` para `lauda`, remove os campos legados e define `produto` e os campos de `edicao` como `null`, além de `status: "Rascunho"`. A operação é idempotente. Faça e verifique um backup do banco antes de executá-la em produção. Os scripts exigem uma conexão válida em `MONGODB_URI`.
+
 ## Endpoints
 
 - `GET /api/health` - estado do servidor e da conexão com o MongoDB
-- `GET /api/scripts` - lista roteiros
-- `POST /api/scripts` - cria roteiro (`{ "title": "Abertura", "content": "..." }`)
-- `GET /api/scripts/:id` - consulta um roteiro
-- `PATCH /api/scripts/:id` - atualiza título e/ou conteúdo
-- `DELETE /api/scripts/:id` - remove um roteiro
+- `GET /api/produtos` - lista produtos
+- `POST /api/produtos` - cadastra produto (`{ "code": "NE1", "name": "NE1" }`)
+- `GET /api/produtos/:id` - consulta produto
+- `PATCH /api/produtos/:id` - atualiza código e/ou nome
+- `DELETE /api/produtos/:id` - remove produto sem roteiros vinculados (409 se estiver vinculado)
+- `GET /api/roteiros` - lista roteiros; aceita filtros combináveis `status`, `produtoId` (ID do catálogo), `produto` (código, ex. `NE1`) e `retranca` (busca parcial, sem diferenciar maiúsculas/minúsculas). Exemplos: `/api/roteiros?produto=NE1` e `/api/roteiros?produto=NE1&retranca=abertura`
+- `POST /api/roteiros` - cria roteiro (`{ "produtoId": "...", "edicao": { "data": "2026-10-28T00:00:00.000Z", "turno": "Noite" }, "retranca": "Abertura", "lauda": "...", "status": "Rascunho" }`)
+- `GET /api/roteiros/:id` - consulta roteiro
+- `PATCH /api/roteiros/:id` - atualiza campos do roteiro; `edicao: null` limpa data e turno
+- `DELETE /api/roteiros/:id` - remove roteiro
+
+O turno é texto livre não vazio; data, turno e produto podem ficar nulos enquanto a informação estiver pendente. Os status aceitos são `Rascunho`, `Aprovado`, `Em Teste` e `Finalizado`, sem transições sequenciais obrigatórias.
 
 ## Socket.IO
 
 ### Sincronização de conteúdo
 
-Clientes podem entrar na sala de um roteiro com `script:join`, enviando `{ "scriptId": "<id>" }`. Para sincronizar alterações, emitem `script:content:change` com `{ "scriptId": "<id>", "content": "..." }`. Os demais clientes da sala recebem `script:content:updated` com o conteúdo e o horário da alteração.
+Clientes podem entrar na sala de um roteiro com `script:join`, enviando `{ "scriptId": "<id>" }`. Para sincronizar alterações, emitem `script:content:change` com `{ "scriptId": "<id>", "content": "..." }`. Os demais clientes da sala recebem `script:content:updated` com o conteúdo e o horário da alteração. Esses eventos Socket.IO ainda usam os nomes de campo `scriptId` e `content`; clientes devem migrar para a API REST `/api/roteiros` sem alterar esse protocolo de tempo real nesta etapa.
 
 ### Telas duplas e comandos de reprodução
 

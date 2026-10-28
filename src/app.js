@@ -3,7 +3,8 @@ import express from "express";
 import swaggerUi from "swagger-ui-express";
 import openApiSpec from "./docs/openapi.js";
 import healthRouter from "./routes/health.js";
-import scriptsRouter from "./routes/scripts.js";
+import produtosRouter from "./routes/produtos.js";
+import roteirosRouter from "./routes/roteiros.js";
 
 const app = express();
 
@@ -13,7 +14,8 @@ app.use(express.json());
 app.get("/api-docs.json", (req, res) => res.json(openApiSpec));
 app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(openApiSpec));
 app.use("/api/health", healthRouter);
-app.use("/api/scripts", scriptsRouter);
+app.use("/api/produtos", produtosRouter);
+app.use("/api/roteiros", roteirosRouter);
 
 app.use((error, req, res, next) => {
   if (res.headersSent) {
@@ -23,7 +25,9 @@ app.use((error, req, res, next) => {
   const statusCode =
     error.name === "ValidationError" || error.name === "CastError"
       ? 400
-      : (error.statusCode ?? 500);
+      : error.code === 11000
+        ? 409
+        : (error.statusCode ?? 500);
 
   res.status(statusCode).json({
     error: statusCode === 500 ? "Internal server error" : error.message,

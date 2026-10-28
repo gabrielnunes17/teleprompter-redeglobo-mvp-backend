@@ -9,6 +9,8 @@
   "scripts": {
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
+    "seed:products": "node src/scripts/seed-products.js",
+    "migrate:roteiros": "node src/scripts/migrate-roteiros.js",
     "test": "node --test"
   },
   "dependencies": {

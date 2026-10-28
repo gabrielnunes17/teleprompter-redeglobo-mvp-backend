@@ -5,7 +5,7 @@ export async function connectToDatabase() {
 
   if (!uri) {
     console.warn(
-      "MONGODB_URI is not set; script endpoints will be unavailable.",
+      "MONGODB_URI is not set; product and roteiro endpoints will be unavailable.",
     );
     return;
   }

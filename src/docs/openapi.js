@@ -1,22 +1,64 @@
 const port = Number(process.env.PORT) || 3000;
 
+const objectId = {
+  type: "string",
+  pattern: "^[a-fA-F0-9]{24}$",
+  example: "671234567890abcdef123456",
+};
+
+const productProperties = {
+  _id: objectId,
+  code: { type: "string", maxLength: 40, example: "NE1" },
+  name: { type: "string", maxLength: 120, example: "NE1" },
+  createdAt: { type: "string", format: "date-time" },
+  updatedAt: { type: "string", format: "date-time" },
+};
+
+const roteiroProperties = {
+  _id: objectId,
+  produto: {
+    allOf: [{ $ref: "#/components/schemas/Product" }],
+    nullable: true,
+  },
+  edicao: {
+    type: "object",
+    properties: {
+      data: {
+        type: "string",
+        format: "date-time",
+        nullable: true,
+        example: "2026-10-28T00:00:00.000Z",
+      },
+      turno: { type: "string", nullable: true, example: "Noite" },
+    },
+    required: ["data", "turno"],
+  },
+  retranca: { type: "string", maxLength: 160, example: "Abertura do jornal" },
+  lauda: { type: "string", example: "Boa noite. Começa agora..." },
+  status: {
+    type: "string",
+    enum: ["Rascunho", "Aprovado", "Em Teste", "Finalizado"],
+    default: "Rascunho",
+  },
+  createdAt: { type: "string", format: "date-time" },
+  updatedAt: { type: "string", format: "date-time" },
+};
+
 const openApiSpec = {
   openapi: "3.0.3",
   info: {
     title: "Teleprompter API",
-    version: "1.0.0",
+    version: "1.1.0",
     description:
-      "API REST para gerenciamento de roteiros do Teleprompter. Os endpoints de roteiros exigem conexão com MongoDB Atlas.",
+      "API para gerenciamento de produtos e roteiros do Teleprompter. Os endpoints de dados exigem conexão com MongoDB.",
   },
   servers: [
-    {
-      url: `http://localhost:${port}`,
-      description: "Servidor local",
-    },
+    { url: `http://localhost:${port}`, description: "Servidor local" },
   ],
   tags: [
     { name: "Health", description: "Estado da API e conexão com o banco" },
-    { name: "Scripts", description: "Gerenciamento de roteiros" },
+    { name: "Produtos", description: "Catálogo de produtos" },
+    { name: "Roteiros", description: "Gerenciamento de roteiros" },
   ],
   paths: {
     "/api/health": {
@@ -29,36 +71,27 @@ const openApiSpec = {
             description: "API disponível",
             content: {
               "application/json": {
-                example: { status: "ok", database: "connected" },
                 schema: { $ref: "#/components/schemas/Health" },
+                example: { status: "ok", database: "connected" },
               },
             },
           },
         },
       },
     },
-    "/api/scripts": {
+    "/api/produtos": {
       get: {
-        tags: ["Scripts"],
-        summary: "Listar roteiros",
-        operationId: "listScripts",
+        tags: ["Produtos"],
+        summary: "Listar produtos",
+        operationId: "listProdutos",
         responses: {
           200: {
-            description: "Roteiros ordenados pela atualização mais recente",
+            description: "Produtos ordenados pelo código",
             content: {
               "application/json": {
-                example: [
-                  {
-                    _id: "671234567890abcdef123456",
-                    title: "Abertura do jornal",
-                    content: "Boa noite. Começa agora...",
-                    createdAt: "2026-10-16T12:00:00.000Z",
-                    updatedAt: "2026-10-16T12:00:00.000Z",
-                  },
-                ],
                 schema: {
                   type: "array",
-                  items: { $ref: "#/components/schemas/Script" },
+                  items: { $ref: "#/components/schemas/Product" },
                 },
               },
             },
@@ -67,17 +100,165 @@ const openApiSpec = {
         },
       },
       post: {
-        tags: ["Scripts"],
-        summary: "Criar roteiro",
-        operationId: "createScript",
+        tags: ["Produtos"],
+        summary: "Cadastrar produto",
+        operationId: "createProduto",
         requestBody: {
           required: true,
           content: {
             "application/json": {
-              schema: { $ref: "#/components/schemas/CreateScriptRequest" },
+              schema: { $ref: "#/components/schemas/ProductRequest" },
+              example: { code: "NE1", name: "NE1" },
+            },
+          },
+        },
+        responses: {
+          201: {
+            description: "Produto cadastrado",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/Product" },
+              },
+            },
+          },
+          400: { $ref: "#/components/responses/InvalidData" },
+          409: { $ref: "#/components/responses/Conflict" },
+          503: { $ref: "#/components/responses/DatabaseUnavailable" },
+        },
+      },
+    },
+    "/api/produtos/{id}": {
+      parameters: [
+        {
+          name: "id",
+          in: "path",
+          required: true,
+          schema: objectId,
+        },
+      ],
+      get: {
+        tags: ["Produtos"],
+        summary: "Consultar produto",
+        operationId: "getProduto",
+        responses: {
+          200: {
+            description: "Produto encontrado",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/Product" },
+              },
+            },
+          },
+          400: { $ref: "#/components/responses/InvalidId" },
+          404: { $ref: "#/components/responses/ProductNotFound" },
+          503: { $ref: "#/components/responses/DatabaseUnavailable" },
+        },
+      },
+      patch: {
+        tags: ["Produtos"],
+        summary: "Atualizar produto",
+        operationId: "updateProduto",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/ProductUpdateRequest" },
+            },
+          },
+        },
+        responses: {
+          200: {
+            description: "Produto atualizado",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/Product" },
+              },
+            },
+          },
+          400: { $ref: "#/components/responses/InvalidData" },
+          404: { $ref: "#/components/responses/ProductNotFound" },
+          409: { $ref: "#/components/responses/Conflict" },
+          503: { $ref: "#/components/responses/DatabaseUnavailable" },
+        },
+      },
+      delete: {
+        tags: ["Produtos"],
+        summary: "Excluir produto sem roteiros vinculados",
+        operationId: "deleteProduto",
+        responses: {
+          204: { description: "Produto removido" },
+          400: { $ref: "#/components/responses/InvalidId" },
+          404: { $ref: "#/components/responses/ProductNotFound" },
+          409: { $ref: "#/components/responses/Conflict" },
+          503: { $ref: "#/components/responses/DatabaseUnavailable" },
+        },
+      },
+    },
+    "/api/roteiros": {
+      get: {
+        tags: ["Roteiros"],
+        summary: "Listar roteiros",
+        operationId: "listRoteiros",
+        parameters: [
+          {
+            name: "status",
+            in: "query",
+            schema: {
+              type: "string",
+              enum: ["Rascunho", "Aprovado", "Em Teste", "Finalizado"],
+            },
+          },
+          {
+            name: "produtoId",
+            in: "query",
+            description: "Filtra pelo ID do produto",
+            schema: objectId,
+          },
+          {
+            name: "produto",
+            in: "query",
+            description: "Filtra pelo código do produto, por exemplo NE1",
+            schema: { type: "string", example: "NE1" },
+          },
+          {
+            name: "retranca",
+            in: "query",
+            description:
+              "Filtra por trecho da retranca, sem diferenciar maiúsculas de minúsculas",
+            schema: { type: "string", example: "Abertura" },
+          },
+        ],
+        responses: {
+          200: {
+            description: "Roteiros ordenados pela atualização mais recente",
+            content: {
+              "application/json": {
+                schema: {
+                  type: "array",
+                  items: { $ref: "#/components/schemas/Roteiro" },
+                },
+              },
+            },
+          },
+          400: { $ref: "#/components/responses/InvalidId" },
+          503: { $ref: "#/components/responses/DatabaseUnavailable" },
+        },
+      },
+      post: {
+        tags: ["Roteiros"],
+        summary: "Criar roteiro",
+        operationId: "createRoteiro",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { $ref: "#/components/schemas/CreateRoteiroRequest" },
               example: {
-                title: "Abertura do jornal",
-                content: "Boa noite. Começa agora o nosso jornal...",
+                produtoId: "671234567890abcdef123456",
+                edicao: { data: "2026-10-28", turno: "Noite" },
+                retranca: "Abertura do jornal",
+                lauda: "Boa noite. Começa agora...",
+                status: "Rascunho",
               },
             },
           },
@@ -87,79 +268,52 @@ const openApiSpec = {
             description: "Roteiro criado",
             content: {
               "application/json": {
-                example: {
-                  _id: "671234567890abcdef123456",
-                  title: "Abertura do jornal",
-                  content: "Boa noite. Começa agora o nosso jornal...",
-                  createdAt: "2026-10-16T12:00:00.000Z",
-                  updatedAt: "2026-10-16T12:00:00.000Z",
-                },
-                schema: { $ref: "#/components/schemas/Script" },
+                schema: { $ref: "#/components/schemas/Roteiro" },
               },
             },
           },
-          400: {
-            description: "Dados inválidos ou título obrigatório ausente",
-            content: {
-              "application/json": {
-                example: {
-                  error:
-                    "Script validation failed: title: Path `title` is required.",
-                },
-                schema: { $ref: "#/components/schemas/Error" },
-              },
-            },
-          },
+          400: { $ref: "#/components/responses/InvalidData" },
+          404: { $ref: "#/components/responses/ProductNotFound" },
           503: { $ref: "#/components/responses/DatabaseUnavailable" },
         },
       },
     },
-    "/api/scripts/{id}": {
+    "/api/roteiros/{id}": {
       parameters: [
         {
           name: "id",
           in: "path",
           required: true,
-          description: "ObjectId do MongoDB retornado ao criar o roteiro",
-          schema: { type: "string", pattern: "^[a-fA-F0-9]{24}$" },
-          example: "671234567890abcdef123456",
+          schema: objectId,
         },
       ],
       get: {
-        tags: ["Scripts"],
-        summary: "Consultar roteiro por ID",
-        operationId: "getScript",
+        tags: ["Roteiros"],
+        summary: "Consultar roteiro",
+        operationId: "getRoteiro",
         responses: {
           200: {
             description: "Roteiro encontrado",
             content: {
               "application/json": {
-                example: {
-                  _id: "671234567890abcdef123456",
-                  title: "Abertura do jornal",
-                  content: "Boa noite. Começa agora...",
-                  createdAt: "2026-10-16T12:00:00.000Z",
-                  updatedAt: "2026-10-16T12:00:00.000Z",
-                },
-                schema: { $ref: "#/components/schemas/Script" },
+                schema: { $ref: "#/components/schemas/Roteiro" },
               },
             },
           },
           400: { $ref: "#/components/responses/InvalidId" },
-          404: { $ref: "#/components/responses/NotFound" },
+          404: { $ref: "#/components/responses/RoteiroNotFound" },
           503: { $ref: "#/components/responses/DatabaseUnavailable" },
         },
       },
       patch: {
-        tags: ["Scripts"],
-        summary: "Atualizar título e/ou conteúdo",
-        operationId: "updateScript",
+        tags: ["Roteiros"],
+        summary: "Atualizar roteiro",
+        operationId: "updateRoteiro",
         requestBody: {
           required: true,
           content: {
             "application/json": {
-              schema: { $ref: "#/components/schemas/UpdateScriptRequest" },
-              example: { content: "Texto revisado para a abertura..." },
+              schema: { $ref: "#/components/schemas/UpdateRoteiroRequest" },
             },
           },
         },
@@ -168,38 +322,30 @@ const openApiSpec = {
             description: "Roteiro atualizado",
             content: {
               "application/json": {
-                example: {
-                  _id: "671234567890abcdef123456",
-                  title: "Abertura do jornal",
-                  content: "Texto revisado para a abertura...",
-                  createdAt: "2026-10-16T12:00:00.000Z",
-                  updatedAt: "2026-10-16T12:15:00.000Z",
-                },
-                schema: { $ref: "#/components/schemas/Script" },
+                schema: { $ref: "#/components/schemas/Roteiro" },
               },
             },
           },
-          400: {
-            description: "ID ou dados inválidos",
+          400: { $ref: "#/components/responses/InvalidData" },
+          404: {
+            description: "Roteiro ou produto não encontrado",
             content: {
               "application/json": {
-                example: { error: "Invalid script id" },
                 schema: { $ref: "#/components/schemas/Error" },
               },
             },
           },
-          404: { $ref: "#/components/responses/NotFound" },
           503: { $ref: "#/components/responses/DatabaseUnavailable" },
         },
       },
       delete: {
-        tags: ["Scripts"],
-        summary: "Remover roteiro",
-        operationId: "deleteScript",
+        tags: ["Roteiros"],
+        summary: "Excluir roteiro",
+        operationId: "deleteRoteiro",
         responses: {
-          204: { description: "Roteiro removido; resposta sem conteúdo" },
+          204: { description: "Roteiro removido" },
           400: { $ref: "#/components/responses/InvalidId" },
-          404: { $ref: "#/components/responses/NotFound" },
+          404: { $ref: "#/components/responses/RoteiroNotFound" },
           503: { $ref: "#/components/responses/DatabaseUnavailable" },
         },
       },
@@ -219,48 +365,79 @@ const openApiSpec = {
         },
         required: ["status", "database"],
       },
-      Script: {
+      Product: {
+        type: "object",
+        properties: productProperties,
+        required: ["_id", "code", "name", "createdAt", "updatedAt"],
+      },
+      ProductRequest: {
         type: "object",
         properties: {
-          _id: { type: "string", example: "671234567890abcdef123456" },
-          title: {
-            type: "string",
-            maxLength: 160,
-            example: "Abertura do jornal",
-          },
-          content: { type: "string", example: "Boa noite. Começa agora..." },
-          createdAt: { type: "string", format: "date-time" },
-          updatedAt: { type: "string", format: "date-time" },
+          code: productProperties.code,
+          name: productProperties.name,
         },
-        required: ["_id", "title", "content", "createdAt", "updatedAt"],
+        required: ["code", "name"],
       },
-      CreateScriptRequest: {
-        type: "object",
-        properties: {
-          title: {
-            type: "string",
-            maxLength: 160,
-            example: "Abertura do jornal",
-          },
-          content: { type: "string", example: "Boa noite. Começa agora..." },
-        },
-        required: ["title"],
-      },
-      UpdateScriptRequest: {
+      ProductUpdateRequest: {
         type: "object",
         minProperties: 1,
         properties: {
-          title: {
-            type: "string",
-            maxLength: 160,
-            example: "Abertura revisada",
+          code: productProperties.code,
+          name: productProperties.name,
+        },
+      },
+      Roteiro: {
+        type: "object",
+        properties: roteiroProperties,
+        required: [
+          "_id",
+          "produto",
+          "edicao",
+          "retranca",
+          "lauda",
+          "status",
+          "createdAt",
+          "updatedAt",
+        ],
+      },
+      CreateRoteiroRequest: {
+        type: "object",
+        properties: {
+          produtoId: { ...objectId, nullable: true },
+          edicao: {
+            type: "object",
+            properties: {
+              data: { type: "string", format: "date-time", nullable: true },
+              turno: { type: "string", nullable: true },
+            },
           },
-          content: { type: "string", example: "Texto revisado..." },
+          retranca: roteiroProperties.retranca,
+          lauda: roteiroProperties.lauda,
+          status: roteiroProperties.status,
+        },
+        required: ["retranca"],
+      },
+      UpdateRoteiroRequest: {
+        type: "object",
+        minProperties: 1,
+        properties: {
+          produtoId: { ...objectId, nullable: true },
+          edicao: {
+            type: "object",
+            nullable: true,
+            properties: {
+              data: { type: "string", format: "date-time", nullable: true },
+              turno: { type: "string", nullable: true },
+            },
+          },
+          retranca: roteiroProperties.retranca,
+          lauda: roteiroProperties.lauda,
+          status: roteiroProperties.status,
         },
       },
       Error: {
         type: "object",
-        properties: { error: { type: "string", example: "Script not found" } },
+        properties: { error: { type: "string" } },
         required: ["error"],
       },
     },
@@ -269,26 +446,53 @@ const openApiSpec = {
         description: "ID inválido",
         content: {
           "application/json": {
-            example: { error: "Invalid script id" },
             schema: { $ref: "#/components/schemas/Error" },
+            example: { error: "Invalid roteiro id" },
           },
         },
       },
-      NotFound: {
+      InvalidData: {
+        description: "Dados inválidos",
+        content: {
+          "application/json": {
+            schema: { $ref: "#/components/schemas/Error" },
+            example: { error: "Validation failed" },
+          },
+        },
+      },
+      RoteiroNotFound: {
         description: "Roteiro não encontrado",
         content: {
           "application/json": {
-            example: { error: "Script not found" },
             schema: { $ref: "#/components/schemas/Error" },
+            example: { error: "Roteiro not found" },
+          },
+        },
+      },
+      ProductNotFound: {
+        description: "Produto não encontrado",
+        content: {
+          "application/json": {
+            schema: { $ref: "#/components/schemas/Error" },
+            example: { error: "Product not found" },
+          },
+        },
+      },
+      Conflict: {
+        description: "Código duplicado ou produto ainda vinculado a roteiros",
+        content: {
+          "application/json": {
+            schema: { $ref: "#/components/schemas/Error" },
+            example: { error: "Product is linked to one or more scripts" },
           },
         },
       },
       DatabaseUnavailable: {
-        description: "MongoDB Atlas não está conectado",
+        description: "MongoDB não está conectado",
         content: {
           "application/json": {
-            example: { error: "Database is not connected" },
             schema: { $ref: "#/components/schemas/Error" },
+            example: { error: "Database is not connected" },
           },
         },
       },
