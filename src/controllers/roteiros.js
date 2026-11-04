@@ -5,6 +5,7 @@ import {
   ensureObjectBody,
   ensureValidObjectId,
 } from "../utils/http.js";
+import { getSaoPauloDayRange } from "../utils/date.js";
 
 const STATUSES = ["Rascunho", "Aprovado", "Em Teste", "Finalizado"];
 
@@ -18,6 +19,21 @@ function ensureValidStatus(status) {
 
 function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function ensureValidBlocks(blocks) {
+  if (
+    blocks !== undefined &&
+    (!Array.isArray(blocks) ||
+      blocks.some(
+        (block) =>
+          block === null || typeof block !== "object" || Array.isArray(block),
+      ))
+  ) {
+    const error = new Error("Blocks must be an array of objects");
+    error.statusCode = 400;
+    throw error;
+  }
 }
 
 async function ensureProductExists(productId) {
@@ -42,6 +58,21 @@ export async function listRoteiros(req, res) {
   if (req.query.status !== undefined) {
     ensureValidStatus(req.query.status);
     filters.status = req.query.status;
+  }
+  if (req.query.titulo !== undefined) {
+    if (
+      typeof req.query.titulo !== "string" ||
+      req.query.titulo.trim().length === 0
+    ) {
+      const error = new Error("Title filter cannot be empty");
+      error.statusCode = 400;
+      throw error;
+    }
+
+    filters.titulo = {
+      $regex: escapeRegExp(req.query.titulo.trim()),
+      $options: "i",
+    };
   }
   if (req.query.produtoId !== undefined) {
     ensureValidObjectId(req.query.produtoId, "product");
@@ -71,20 +102,8 @@ export async function listRoteiros(req, res) {
 
     filters.produto = product._id;
   }
-  if (req.query.retranca !== undefined) {
-    if (
-      typeof req.query.retranca !== "string" ||
-      req.query.retranca.trim().length === 0
-    ) {
-      const error = new Error("Retranca filter cannot be empty");
-      error.statusCode = 400;
-      throw error;
-    }
-
-    filters.retranca = {
-      $regex: escapeRegExp(req.query.retranca.trim()),
-      $options: "i",
-    };
+  if (req.query.data !== undefined) {
+    filters["edicao.data"] = getSaoPauloDayRange(req.query.data);
   }
 
   const roteiros = await populatedRoteiroQuery(
@@ -96,6 +115,7 @@ export async function listRoteiros(req, res) {
 export async function createRoteiro(req, res) {
   ensureDatabaseConnected();
   ensureObjectBody(req.body);
+  ensureValidBlocks(req.body.blocos);
   await ensureProductExists(req.body.produtoId ?? null);
   if (req.body.status !== undefined) ensureValidStatus(req.body.status);
   if (
@@ -110,10 +130,10 @@ export async function createRoteiro(req, res) {
   }
 
   const roteiro = await Roteiro.create({
+    titulo: req.body.titulo,
+    blocos: req.body.blocos,
     produto: req.body.produtoId ?? null,
     edicao: req.body.edicao,
-    retranca: req.body.retranca,
-    lauda: req.body.lauda ?? "",
     status: req.body.status,
   });
   await roteiro.populate("produto");
@@ -138,6 +158,7 @@ export async function updateRoteiro(req, res) {
   ensureDatabaseConnected();
   ensureObjectBody(req.body);
   ensureValidObjectId(req.params.id, "roteiro");
+  ensureValidBlocks(req.body.blocos);
   if (req.body.status !== undefined) ensureValidStatus(req.body.status);
   if (
     req.body.edicao !== undefined &&
@@ -153,9 +174,9 @@ export async function updateRoteiro(req, res) {
   }
 
   const updates = {};
+  if (req.body.titulo !== undefined) updates.titulo = req.body.titulo;
+  if (req.body.blocos !== undefined) updates.blocos = req.body.blocos;
   if (req.body.produtoId !== undefined) updates.produto = req.body.produtoId;
-  if (req.body.retranca !== undefined) updates.retranca = req.body.retranca;
-  if (req.body.lauda !== undefined) updates.lauda = req.body.lauda;
   if (req.body.status !== undefined) updates.status = req.body.status;
   if (req.body.edicao?.data !== undefined) {
     updates["edicao.data"] = req.body.edicao.data;

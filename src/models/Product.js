@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { omitInternalMetadata } from "./jsonTransform.js";
 
 const productSchema = new mongoose.Schema(
   {
@@ -17,7 +18,10 @@ const productSchema = new mongoose.Schema(
       maxlength: 120,
     },
   },
-  { timestamps: true },
+  {
+    timestamps: true,
+    toJSON: { transform: omitInternalMetadata },
+  },
 );
 
 export default mongoose.model("Product", productSchema);

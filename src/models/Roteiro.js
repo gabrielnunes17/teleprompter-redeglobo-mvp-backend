@@ -1,7 +1,19 @@
 import mongoose from "mongoose";
+import { blocoSchema } from "./Bloco.js";
+import { omitInternalMetadata } from "./jsonTransform.js";
 
 const roteiroSchema = new mongoose.Schema(
   {
+    titulo: {
+      type: String,
+      required: true,
+      trim: true,
+      maxlength: 160,
+    },
+    blocos: {
+      type: [blocoSchema],
+      default: [],
+    },
     produto: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Product",
@@ -19,17 +31,6 @@ const roteiroSchema = new mongoose.Schema(
         },
       },
     },
-    retranca: {
-      type: String,
-      required: true,
-      trim: true,
-      maxlength: 160,
-    },
-    lauda: {
-      type: String,
-      required: true,
-      default: "",
-    },
     status: {
       type: String,
       enum: ["Rascunho", "Aprovado", "Em Teste", "Finalizado"],
@@ -39,6 +40,7 @@ const roteiroSchema = new mongoose.Schema(
   {
     timestamps: true,
     collection: "scripts",
+    toJSON: { transform: omitInternalMetadata },
   },
 );
 

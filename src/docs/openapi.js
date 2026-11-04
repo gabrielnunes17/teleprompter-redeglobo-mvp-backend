@@ -10,12 +10,15 @@ const productProperties = {
   _id: objectId,
   code: { type: "string", maxLength: 40, example: "NE1" },
   name: { type: "string", maxLength: 120, example: "NE1" },
-  createdAt: { type: "string", format: "date-time" },
-  updatedAt: { type: "string", format: "date-time" },
 };
 
 const roteiroProperties = {
   _id: objectId,
+  titulo: { type: "string", maxLength: 160, example: "Edição da noite" },
+  blocos: {
+    type: "array",
+    items: { $ref: "#/components/schemas/Bloco" },
+  },
   produto: {
     allOf: [{ $ref: "#/components/schemas/Product" }],
     nullable: true,
@@ -27,28 +30,37 @@ const roteiroProperties = {
         type: "string",
         format: "date-time",
         nullable: true,
-        example: "2026-10-28T00:00:00.000Z",
+        example: "2026-10-28T12:00:00.000-03:00",
       },
       turno: { type: "string", nullable: true, example: "Noite" },
     },
     required: ["data", "turno"],
   },
-  retranca: { type: "string", maxLength: 160, example: "Abertura do jornal" },
-  lauda: { type: "string", example: "Boa noite. Começa agora..." },
   status: {
     type: "string",
     enum: ["Rascunho", "Aprovado", "Em Teste", "Finalizado"],
     default: "Rascunho",
   },
-  createdAt: { type: "string", format: "date-time" },
-  updatedAt: { type: "string", format: "date-time" },
+};
+
+const blocoRequest = {
+  type: "object",
+  properties: {
+    retranca: {
+      type: "string",
+      maxLength: 160,
+      example: "Abertura do jornal",
+    },
+    lauda: { type: "string", example: "Boa noite. Começa agora..." },
+  },
+  required: ["retranca"],
 };
 
 const openApiSpec = {
   openapi: "3.0.3",
   info: {
     title: "Teleprompter API",
-    version: "1.1.0",
+    version: "2.0.0",
     description:
       "API para gerenciamento de produtos e roteiros do Teleprompter. Os endpoints de dados exigem conexão com MongoDB.",
   },
@@ -221,11 +233,22 @@ const openApiSpec = {
             schema: { type: "string", example: "NE1" },
           },
           {
-            name: "retranca",
+            name: "titulo",
             in: "query",
             description:
-              "Filtra por trecho da retranca, sem diferenciar maiúsculas de minúsculas",
-            schema: { type: "string", example: "Abertura" },
+              "Filtra por trecho do título, sem diferenciar maiúsculas de minúsculas",
+            schema: { type: "string", example: "Edição da noite" },
+          },
+          {
+            name: "data",
+            in: "query",
+            description:
+              "Filtra pela data da edição no fuso America/Sao_Paulo (YYYY-MM-DD)",
+            schema: {
+              type: "string",
+              format: "date",
+              example: "2026-10-28",
+            },
           },
         ],
         responses: {
@@ -240,7 +263,7 @@ const openApiSpec = {
               },
             },
           },
-          400: { $ref: "#/components/responses/InvalidId" },
+          400: { $ref: "#/components/responses/InvalidData" },
           503: { $ref: "#/components/responses/DatabaseUnavailable" },
         },
       },
@@ -255,9 +278,17 @@ const openApiSpec = {
               schema: { $ref: "#/components/schemas/CreateRoteiroRequest" },
               example: {
                 produtoId: "671234567890abcdef123456",
-                edicao: { data: "2026-10-28", turno: "Noite" },
-                retranca: "Abertura do jornal",
-                lauda: "Boa noite. Começa agora...",
+                edicao: {
+                  data: "2026-10-28T12:00:00.000-03:00",
+                  turno: "Noite",
+                },
+                titulo: "Edição da noite",
+                blocos: [
+                  {
+                    retranca: "Abertura do jornal",
+                    lauda: "Boa noite. Começa agora...",
+                  },
+                ],
                 status: "Rascunho",
               },
             },
@@ -368,7 +399,7 @@ const openApiSpec = {
       Product: {
         type: "object",
         properties: productProperties,
-        required: ["_id", "code", "name", "createdAt", "updatedAt"],
+        required: ["_id", "code", "name"],
       },
       ProductRequest: {
         type: "object",
@@ -386,18 +417,29 @@ const openApiSpec = {
           name: productProperties.name,
         },
       },
+      Bloco: {
+        type: "object",
+        properties: {
+          _id: objectId,
+          retranca: {
+            type: "string",
+            maxLength: 160,
+            example: "Abertura do jornal",
+          },
+          lauda: { type: "string", example: "Boa noite. Começa agora..." },
+        },
+        required: ["retranca", "lauda"],
+      },
       Roteiro: {
         type: "object",
         properties: roteiroProperties,
         required: [
           "_id",
+          "titulo",
+          "blocos",
           "produto",
           "edicao",
-          "retranca",
-          "lauda",
           "status",
-          "createdAt",
-          "updatedAt",
         ],
       },
       CreateRoteiroRequest: {
@@ -411,11 +453,14 @@ const openApiSpec = {
               turno: { type: "string", nullable: true },
             },
           },
-          retranca: roteiroProperties.retranca,
-          lauda: roteiroProperties.lauda,
+          titulo: roteiroProperties.titulo,
+          blocos: {
+            type: "array",
+            items: blocoRequest,
+          },
           status: roteiroProperties.status,
         },
-        required: ["retranca"],
+        required: ["titulo"],
       },
       UpdateRoteiroRequest: {
         type: "object",
@@ -430,8 +475,11 @@ const openApiSpec = {
               turno: { type: "string", nullable: true },
             },
           },
-          retranca: roteiroProperties.retranca,
-          lauda: roteiroProperties.lauda,
+          titulo: roteiroProperties.titulo,
+          blocos: {
+            type: "array",
+            items: blocoRequest,
+          },
           status: roteiroProperties.status,
         },
       },

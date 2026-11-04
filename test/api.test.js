@@ -38,5 +38,19 @@ test("OpenAPI documents the new routes and excludes the retired scripts API", as
   );
   assert.ok(roteiroFilters.includes("produto"));
   assert.ok(roteiroFilters.includes("produtoId"));
-  assert.ok(roteiroFilters.includes("retranca"));
+  assert.ok(roteiroFilters.includes("titulo"));
+  assert.ok(roteiroFilters.includes("data"));
+  assert.equal(roteiroFilters.includes("retranca"), false);
+  assert.ok(spec.components.schemas.Roteiro.properties.blocos);
+  assert.equal(spec.components.schemas.Roteiro.properties.retranca, undefined);
+  assert.equal(spec.components.schemas.Roteiro.properties.lauda, undefined);
+  for (const schema of [
+    spec.components.schemas.Product,
+    spec.components.schemas.Roteiro,
+    spec.components.schemas.Bloco,
+  ]) {
+    assert.equal(schema.properties.createdAt, undefined);
+    assert.equal(schema.properties.updatedAt, undefined);
+    assert.equal(schema.properties.__v, undefined);
+  }
 });

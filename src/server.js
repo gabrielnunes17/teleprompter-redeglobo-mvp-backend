@@ -17,6 +17,7 @@ try {
 
 httpServer.listen(port, () => {
   console.log(`Teleprompter API listening on port ${port}`);
+  console.log(`Swagger UI available at http://localhost:${port}/api-docs`);
 });
 
 for (const signal of ["SIGINT", "SIGTERM"]) {
