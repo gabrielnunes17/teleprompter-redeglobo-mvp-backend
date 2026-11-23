@@ -65,7 +65,10 @@ const openApiSpec = {
       "API para gerenciamento de produtos e roteiros do Teleprompter. Os endpoints de dados exigem conexão com MongoDB.",
   },
   servers: [
-    { url: `http://localhost:${port}`, description: "Servidor local" },
+    {
+      url: "https://teleprompter-redeglobo-mvp-backend.onrender.com",
+      description: "Servidor de produção",
+    },
   ],
   tags: [
     { name: "Health", description: "Estado da API e conexão com o banco" },
@@ -433,14 +436,7 @@ const openApiSpec = {
       Roteiro: {
         type: "object",
         properties: roteiroProperties,
-        required: [
-          "_id",
-          "titulo",
-          "blocos",
-          "produto",
-          "edicao",
-          "status",
-        ],
+        required: ["_id", "titulo", "blocos", "produto", "edicao", "status"],
       },
       CreateRoteiroRequest: {
         type: "object",
